@@ -10,7 +10,7 @@ Cada cierto tiempo alguien me dice "WordPress es inseguro". Y cada vez respondo 
 
 En este post quiero sostener esa frase con datos, no con opinión. Vamos a ver de dónde salen realmente las vulnerabilidades, por qué los atacantes eligen WordPress y no Joomla, qué tiene que ver la cuota de mercado con todo esto, y por qué mi regla para proyectos de clientes es **tema a la medida y máximo dos plugins**.
 
-Y de paso vamos a hablar de algo que he visto más de una vez y que parece contradecir todo: **un Joomla de desarrollo con usuario `admin` y contraseña `admin` que pasa meses, a veces años, sin que nadie lo ataque**. Spoiler: no es que Joomla sea más seguro. Es economía. Y para comprobarlo, expuse un WordPress y un Joomla recién instalados durante 22 días: **el WordPress recibió 21.191 intentos de login y el Joomla, ninguno**.
+Y de paso vamos a hablar de algo que he visto más de una vez y que parece contradecir todo: **un Joomla de desarrollo con usuario `admin` y contraseña `admin` que pasa meses, a veces años, sin que nadie lo ataque**. Spoiler: no es que Joomla sea más seguro. Es economía. Y para comprobarlo, expuse un WordPress y un Joomla recién instalados durante 30 días: **el WordPress recibió 21.628 intentos de login y el Joomla, ninguno**.
 
 ## Primero, los datos: ¿dónde nacen las vulnerabilidades?
 
@@ -183,11 +183,11 @@ Así que la lección de Joomla no es "usa algo con poca cuota y estarás a salvo
 
 Y ahí es donde entra la estrategia de reducir la superficie de ataque.
 
-## Lo comprobé: un WordPress y un Joomla expuestos durante 22 días
+## Lo comprobé: un WordPress y un Joomla expuestos durante 30 días
 
 Todo lo anterior son informes de terceros y un razonamiento económico. Quería verlo con mis propios logs, así que monté un experimento.
 
-> **El lab sigue activo hasta el 30 de noviembre de 2026.** Los datos de esta sección están actualizados al **27 de noviembre** (22 días completos de exposición, del 5 al 27 de noviembre).
+> **Datos actualizados al 5 de diciembre de 2026** (30 días de exposición continua, del 5 de noviembre al 5 de diciembre).
 
 ### Cómo lo monté
 
@@ -199,39 +199,39 @@ Todo lo anterior son informes de terceros y un razonamiento económico. Quería 
 
 ### Los resultados
 
-| Del 5 al 27 de noviembre de 2026 | WordPress | Joomla |
+| Del 5 de noviembre al 5 de diciembre de 2026 | WordPress | Joomla |
 |---|---|---|
-| Peticiones totales | **33.499** | 7.311 |
-| IPs distintas | **924** | 356 |
-| Eventos de ataque | **27.286** | 2.777 |
-| Ataques por hora (tras publicar los enlaces) | **51,9** | **5,2** |
-| Intentos de login (`POST`) | **21.191** | **0** |
-| Visitas al panel de admin | 837 POST a `wp-login.php` | 1 GET a `/administrator/` |
-| Intentos de exploit CVE-2023-23752 | 0 | **3** |
+| Peticiones totales | **35.071** | 10.045 |
+| IPs distintas | **1.189** | 429 |
+| Eventos de ataque | **28.286** | 4.056 |
+| Ataques por hora (tras publicar los enlaces) | **39,5** | **5,7** |
+| Intentos de login (`POST`) | **21.628** | **0** |
+| Visitas al panel de admin | 1.043 POST a `wp-login.php` | 1 GET a `/administrator/` |
+| Intentos de exploit CVE-2023-23752 | 0 | **4** |
 | Logins exitosos | 0 | 0 |
 
-![Ataques acumulados en 22 días: WordPress 27.286 y Joomla 2.777. Dos ráfagas contra xmlrpc.php sumaron 19.426 intentos de login en los días 5 y 6](../../assets/posts/wordpress-seguridad-superficie-ataque/lab-ataques-acumulados.webp)
+![Ataques acumulados en 30 días: WordPress 28.286 y Joomla 4.056. Dos ráfagas contra xmlrpc.php sumaron 19.426 intentos de login en los días 5 y 6](../../assets/posts/wordpress-seguridad-superficie-ataque/lab-ataques-acumulados.webp)
 
 Lo que más me llamó la atención:
 
 **1. Los bots llegaron en menos de un minuto, a los dos por igual.** Antes de que existiera ningún enlace, los dos sitios ya estaban recibiendo peticiones a `/backup.sql`, `/.svn/wc.db`, `/.env` y `/actuator/heapdump`. Este último ni siquiera es de un CMS: es de Spring Boot, en Java. Estos bots vigilan los registros de Certificate Transparency y lanzan una lista genérica contra cualquier dominio nuevo, sin importar qué haya detrás. En esos primeros minutos, Joomla recibió incluso un poco más de tráfico que WordPress.
 
-**2. En 22 días, nadie intentó iniciar sesión en Joomla, pero sí probaron su CVE sin contraseña.** 356 IPs distintas pasaron por el Joomla: los bots **sí lo encontraron**. Pero en más de tres semanas, nadie mandó ni un solo `POST` de login a `/administrator/` (solo hubo una visita `GET` al panel en todo el experimento). Eso es el ROI del atacante: no merece la pena montar fuerza bruta para un 1,6 % del mercado. **Pero** el día 6 (y luego cada semana: 11, 18 y 25 de noviembre) llegaron **3 peticiones** probando `/api/index.php/v1/config/application?public=true`: exactamente el exploit **CVE-2023-23752** del que hablábamos arriba. En Joomla 6.2 no hace nada; en un Joomla 4.0–4.2.7 viejo habría filtrado las credenciales de la base de datos sin necesitar contraseña.
+**2. En 30 días, nadie intentó iniciar sesión en Joomla, pero sí probaron su CVE sin contraseña.** 429 IPs distintas pasaron por el Joomla: los bots **sí lo encontraron**. Pero en un mes entero, nadie mandó ni un solo `POST` de login a `/administrator/` (solo hubo una visita `GET` al panel en todo el experimento). Eso es el ROI del atacante: no merece la pena montar fuerza bruta para un 1,6 % del mercado. **Pero** el día 6 (y luego cada miércoles sin falta: 11, 18 y 25 de noviembre, y 2 de diciembre) llegaron **4 peticiones** probando `/api/index.php/v1/config/application?public=true`: exactamente el exploit **CVE-2023-23752** del que hablábamos arriba. En Joomla 6.2 devolvió siempre `401`; en un Joomla 4.0–4.2.7 viejo habría filtrado las credenciales de la base de datos sin necesitar contraseña.
 
-**3. A WordPress le intentaron entrar en menos de un día, y con dos ráfagas masivas.** Los primeros usuarios los enumeraron a las 3,7 horas (`/?author=1`, con 226 enumeraciones en total), y el primer intento de login llegó a las 20,5 horas. Entre el día 5 y el día 6 recibió dos oleadas contra `xmlrpc.php`: una IP lanzó **9.426 intentos en 35 minutos** y al día siguiente otra lanzó **10.000 intentos en 42 minutos**. En total sumó **21.191 intentos de login** (`20.354` en `xmlrpc.php` y `837` en `wp-login.php`). Ninguno funcionó: con una contraseña de 32 caracteres, la fuerza bruta no tiene ninguna posibilidad.
+**3. A WordPress le intentaron entrar en menos de un día, y con dos ráfagas masivas.** Los primeros usuarios los enumeraron a las 3,7 horas (`/?author=1`, con 370 enumeraciones en total), y el primer intento de login llegó a las 20,5 horas. Entre el día 5 y el día 6 recibió dos oleadas contra `xmlrpc.php`: una IP lanzó **9.426 intentos en 35 minutos** y al día siguiente otra lanzó **10.000 intentos en 42 minutos**. En total sumó **21.628 intentos de login** (`20.585` en `xmlrpc.php` y `1.043` en `wp-login.php`). Ninguno funcionó: con una contraseña de 32 caracteres, la fuerza bruta no tiene ninguna posibilidad.
 
-**4. Los bots dan WordPress por hecho.** El Joomla recibió **297 sondas de WordPress** (`/wp-json/`, `/wp-admin/`…), incluidos 4 intentos de login `POST` contra un `xmlrpc.php` que no existe y una enumeración de usuarios de WordPress. El WordPress recibió solo **5** peticiones que podrían ser de Joomla. Muchos bots ni comprueban qué CMS tienen delante: prueban WordPress porque estadísticamente es lo que hay.
+**4. Los bots dan WordPress por hecho.** El Joomla recibió **388 sondas de WordPress** (`/wp-json/`, `/wp-admin/`…), incluidos 4 intentos de login `POST` contra un `xmlrpc.php` que no existe y 3 intentos de enumeración de usuarios de WordPress. El WordPress recibió solo **8** peticiones que podrían ser de Joomla. Muchos bots ni comprueban qué CMS tienen delante: prueban WordPress porque estadísticamente es lo que hay.
 
-![Tiempo hasta cada tipo de ataque en 22 días: los dos reciben bots y exploits genéricos en menos de un minuto; WordPress recibe enumeración de usuarios a las 3,7 horas, primer login a las 20,5 horas y fuerza bruta masiva el día 4,6; Joomla nunca recibe login pero sí un intento de exploit API CVE-2023-23752 el día 5,9](../../assets/posts/wordpress-seguridad-superficie-ataque/lab-hitos.webp)
+![Tiempo hasta cada tipo de ataque en 30 días: los dos reciben bots y exploits genéricos en menos de un minuto; WordPress recibe enumeración de usuarios a las 3,7 horas, primer login a las 20,5 horas y fuerza bruta masiva el día 4,6; Joomla nunca recibe login pero sí un intento de exploit API CVE-2023-23752 el día 5,9](../../assets/posts/wordpress-seguridad-superficie-ataque/lab-hitos.webp)
 
-**¿Y si el resultado depende de un solo atacante?** Lo comprobé. Quitando la IP más activa de cada sitio (la de la ráfaga de 10.000 intentos en WordPress, y una que hizo 662 peticiones con `curl` en Joomla), WordPress sigue recibiendo **32,9 ataques por hora frente a 4,6**: unas 7,1 veces más. Y los **11.191 intentos de login** restantes siguen siendo todos para WordPress.
+**¿Y si el resultado depende de un solo atacante?** Lo comprobé. Quitando la IP más activa de cada sitio (la de la ráfaga de 10.000 intentos en WordPress, y un escáner de archivos sensibles que hizo 1.156 peticiones en 6 horas en Joomla), WordPress sigue recibiendo **25,6 ataques por hora frente a 4,7**: unas 5,5 veces más. Y los **11.628 intentos de login** restantes siguen siendo todos para WordPress.
 
 ### Las limitaciones, para ser honesto
 
-- **Es un solo par de sitios durante 22 días.** Es un experimento ilustrativo, no una estadística de internet.
+- **Es un solo par de sitios durante 30 días.** Es un experimento ilustrativo, no una estadística de internet.
 - **Los subdominios revelan el CMS.** `wp.` y `joomla.` pueden ayudar a un bot a elegir qué probar. Con nombres neutros, el WordPress probablemente habría tardado algo más en recibir su primer login.
 - **La IP del servidor ya alojaba otros proyectos**, así que no partía de cero. Pero eso afecta igual a los dos.
-- **No probé `admin` / `admin`**, a propósito: no iba a dejar un sitio fácil de comprometer en mi servidor. Lo que sí demuestra el experimento es que, en 22 días, **nadie intentó ninguna contraseña en Joomla**, ni débil ni fuerte, pero sí probaron un exploit conocido sin autenticación. Con esa presión, la anécdota del Joomla olvidado que dura meses deja de parecer suerte… hasta que aparece una vulnerabilidad pública.
+- **No probé `admin` / `admin`**, a propósito: no iba a dejar un sitio fácil de comprometer en mi servidor. Lo que sí demuestra el experimento es que, en 30 días, **nadie intentó ninguna contraseña en Joomla**, ni débil ni fuerte, pero sí probaron un exploit conocido sin autenticación. Con esa presión, la anécdota del Joomla olvidado que dura meses deja de parecer suerte… hasta que aparece una vulnerabilidad pública.
 
 ## Superficie de ataque: cada plugin es un proveedor de seguridad
 
@@ -409,7 +409,7 @@ Un tema a la medida cuesta más al inicio. Pero ese coste se paga una vez; el de
 1. **El core de cualquier CMS serio es sólido**: WordPress, Joomla y Drupal tienen entre 6 y 15 fallos de core al año. En WordPress fueron 6 en 2025, frente a más de 11.000 en el ecosistema.
 2. **El riesgo está en los plugins y temas de terceros**, y los atacantes los explotan en cuestión de horas.
 3. **La cuota de mercado define a quién se ataca**: WordPress recibe más ataques porque da más retorno, no porque sea peor.
-4. **Joomla no es más seguro, es menos rentable de atacar.** En mi experimento, los bots encontraron los dos sitios en menos de un minuto, pero en 22 días solo intentaron entrar por contraseña al WordPress: 21.191 intentos contra 0. En cambio, al Joomla sí le probaron 3 veces el exploit sin autenticación CVE-2023-23752. Con cerca de 8 de cada 10 instalaciones en versiones sin soporte, esa "tranquilidad" se termina en cuanto aparece un exploit así.
+4. **Joomla no es más seguro, es menos rentable de atacar.** En mi experimento, los bots encontraron los dos sitios en menos de un minuto, pero en 30 días solo intentaron entrar por contraseña al WordPress: 21.628 intentos contra 0. En cambio, al Joomla sí le probaron 4 veces el exploit sin autenticación CVE-2023-23752. Con cerca de 8 de cada 10 instalaciones en versiones sin soporte, esa "tranquilidad" se termina en cuanto aparece un exploit así.
 5. **Reducir la superficie de ataque es la medida con mejor relación esfuerzo/beneficio**: tema a la medida, máximo dos plugins bien elegidos, archivos bloqueados en el admin y verificación de integridad.
 
 No necesitas el CMS menos popular para estar seguro. Necesitas que tu sitio, entre los millones que un bot va a escanear hoy, no tenga nada que valga la pena.
@@ -431,5 +431,5 @@ No necesitas el CMS menos popular para estar seguro. Necesitas que tu sitio, ent
 - GeekChamp — [CMS Market Share 2026](https://geekchamp.com/cms-market-share-2026-latest-usage-statistics-and-trends/) y Colorlib — [CMS Market Share 2026](https://colorlib.com/wp/cms-market-share/) (cuotas basadas en W3Techs).
 - endoflife.ai — [Joomla 5 EOL](https://endoflife.ai/article-joomla-5-eol) y mysites.guru — [Joomla 3 End of Life](https://mysites.guru/tools/joomla-configuration/joomla-3-end-of-life/) (ciclo de vida de Joomla).
 - cvefeed.io — [CVE-2023-23752](https://cvefeed.io/vuln/detail/CVE-2023-23752) (incluida en el catálogo KEV de CISA).
-- Experimento propio — WordPress 7.1 y Joomla 6.2 expuestos del 5 al 27 de noviembre de 2026, con logs de Caddy clasificados por tipo de petición ([referencia pública del experimento](https://gist.github.com/ivanmercedes/14806b449e5c75b53c3e469b7f25516f)).
+- Experimento propio — WordPress 7.1 y Joomla 6.2 expuestos del 5 de noviembre al 5 de diciembre de 2026, con logs de Caddy clasificados por tipo de petición ([referencia pública del experimento](https://gist.github.com/ivanmercedes/14806b449e5c75b53c3e469b7f25516f)).
 - Wordfence — [2021 Mid-Year WordPress Security Report](https://wordfence.com/wp-content/uploads/2021/08/2021-Mid-Year-WordPress-Security-Report-Wordfence-WPScan.pdf) e informe de amenazas 2020 (ataques de contraseña bloqueados).
